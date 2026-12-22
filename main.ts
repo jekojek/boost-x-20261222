@@ -20,9 +20,10 @@ if (posts.length < 1 || posts.length > 4) {
 
 const ids = new Set<string>();
 const handles = new Set<string>();
-for (const entry of posts) {
-  if (typeof entry !== "string") {
-    throw new Error("each post must be a URL string");
+let previousId = 0n;
+for (const [index, entry] of posts.entries()) {
+  if (typeof entry !== "string" || entry.trim() !== entry) {
+    throw new Error(`post ${index + 1} must be a URL string without padding`);
   }
   const m = entry.match(
     /^https:\/\/(?:www\.|mobile\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]+)\/status\/(\d+)$/,
@@ -30,9 +31,19 @@ for (const entry of posts) {
   if (!m) {
     throw new Error(`bad X status URL: ${entry}`);
   }
+  if (m[2].length < 10) {
+    throw new Error(`post ${index + 1} id is too short to be a status id: ${m[2]}`);
+  }
   if (ids.has(m[2])) {
     throw new Error(`same post listed twice: ${m[2]}`);
   }
+  // Status ids are snowflakes: a later post always carries a larger id,
+  // so POSTS.json must list the quotes in the order they were posted.
+  const id = BigInt(m[2]);
+  if (id <= previousId) {
+    throw new Error(`posts out of posting order at post ${index + 1}: ${m[2]}`);
+  }
+  previousId = id;
   ids.add(m[2]);
   handles.add(m[1].toLowerCase());
 }
